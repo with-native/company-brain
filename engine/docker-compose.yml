@@ -1,0 +1,64 @@
+# Company Brain engine: FalkorDB (graph database) + the Graphiti MCP server.
+#
+# Start and stop it with `scripts/brain up` and `scripts/brain down`.
+#
+# Security: the MCP server has no authentication. Every port below is bound to
+# 127.0.0.1 so only this machine can reach it. Do not change the bindings to
+# 0.0.0.0 and do not put this behind a public address without adding your own
+# authentication in front of it.
+#
+# Images are pinned by tag and digest so a fresh clone runs the same engine that
+# was tested. To upgrade, change the tag and digest together and run the tests.
+#
+# Values come from engine/.env (copy engine/.env.example) or from your shell.
+
+name: company-brain
+
+services:
+  brain-db:
+    image: falkordb/falkordb:v4.22.5@sha256:1552b1b2a03eb34dcde0a094827660fc34acb12a9cb19653afe11988fbed7ecd
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:6379:6379" # FalkorDB (Redis protocol)
+      - "127.0.0.1:${FALKORDB_UI_PORT:-3000}:3000" # FalkorDB browser UI
+    environment:
+      BROWSER: "${BROWSER:-1}" # set to 0 to turn the browser UI off
+    volumes:
+      - brain_graph:/var/lib/falkordb/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "-p", "6379", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  brain-mcp:
+    image: zepai/knowledge-graph-mcp:1.1.5-graphiti-0.32.1-standalone@sha256:2058a15ab170f2c1028e67971c810444b269bda26fd4b0e0fbdcbcb086e5d597
+    restart: unless-stopped
+    depends_on:
+      brain-db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8000:8000" # MCP endpoint at /mcp/, health at /health
+    environment:
+      OPENAI_API_KEY: "${OPENAI_API_KEY:-}"
+      MODEL_NAME: "${MODEL_NAME:-gpt-6-luna}"
+      EMBEDDER_MODEL: "${EMBEDDER_MODEL:-text-embedding-3-small}"
+      GRAPHITI_GROUP_ID: "${GRAPHITI_GROUP_ID:-company}"
+      SEMAPHORE_LIMIT: "${SEMAPHORE_LIMIT:-5}"
+      GRAPHITI_TELEMETRY_ENABLED: "${GRAPHITI_TELEMETRY_ENABLED:-false}"
+      FALKORDB_URI: "redis://brain-db:6379"
+      FALKORDB_DATABASE: "default_db"
+      CONFIG_PATH: /app/mcp/config/config.yaml
+    volumes:
+      - ./config.yaml:/app/mcp/config/config.yaml:ro
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+
+volumes:
+  brain_graph:
+    driver: local

@@ -1,0 +1,64 @@
+# Graphiti MCP server configuration for Company Brain.
+# Mounted read-only into the brain-mcp container by engine/docker-compose.yml.
+# ${NAME:default} is replaced with the environment variable NAME, or the default.
+# Set the values in engine/.env, not here.
+
+server:
+  transport: "http" # streamable HTTP at /mcp/
+  host: "0.0.0.0"   # inside the container only; the host port is bound to 127.0.0.1
+  port: 8000
+
+llm:
+  provider: "openai"
+  model: ${MODEL_NAME:gpt-6-luna}
+  max_tokens: 4096
+
+  providers:
+    openai:
+      api_key: ${OPENAI_API_KEY}
+      api_url: ${OPENAI_API_URL:https://api.openai.com/v1}
+
+embedder:
+  provider: "openai"
+  model: ${EMBEDDER_MODEL:text-embedding-3-small}
+  dimensions: 1536
+
+  providers:
+    openai:
+      api_key: ${OPENAI_API_KEY}
+      api_url: ${OPENAI_API_URL:https://api.openai.com/v1}
+
+database:
+  provider: "falkordb"
+
+  providers:
+    falkordb:
+      uri: ${FALKORDB_URI:redis://brain-db:6379}
+      password: ${FALKORDB_PASSWORD:}
+      database: ${FALKORDB_DATABASE:default_db}
+
+graphiti:
+  # Group used when a tool call does not name one. On FalkorDB every group is
+  # its own graph: company, decisions, and one per department.
+  group_id: ${GRAPHITI_GROUP_ID:company}
+  user_id: ${USER_ID:brain}
+  # What the engine looks for when it reads a page. Edit to fit your company.
+  entity_types:
+    - name: "Department"
+      description: "A department or team of the company, such as Finance or Operations"
+    - name: "Workflow"
+      description: "A named body of work a department runs, made of several processes"
+    - name: "Process"
+      description: "A repeatable sequence of steps with a trigger, an owner and an outcome"
+    - name: "Role"
+      description: "A job role, title or named person who owns, approves or performs work"
+    - name: "System"
+      description: "A software system, tool, database or account the company uses"
+    - name: "Policy"
+      description: "A rule, limit, threshold or standard the company has set"
+    - name: "Decision"
+      description: "A decision that was made, with its date and the reason for it"
+    - name: "Metric"
+      description: "A measured number, target or service level"
+    - name: "Organization"
+      description: "An outside company, customer, supplier, partner or regulator"

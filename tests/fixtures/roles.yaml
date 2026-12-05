@@ -1,0 +1,5 @@
+# Roles used by the tests only.
+roles:
+  executive: "*"
+  finance: [company, decisions, finance]
+  support: [company, customer_support]

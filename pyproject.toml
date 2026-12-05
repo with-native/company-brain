@@ -1,0 +1,27 @@
+[project]
+name = "company-brain"
+version = "0.1.0"
+description = "Company Brain by Native: markdown company knowledge in git plus a temporal knowledge graph that agents query over MCP."
+requires-python = ">=3.11"
+dependencies = [
+    "mcp>=2,<3",
+    "pyyaml>=6.0",
+    "python-frontmatter>=1.1",
+    "httpx>=0.27",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+    "pytest-asyncio>=0.24",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["scripts"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+addopts = "-ra"

@@ -1,0 +1,371 @@
+#!/usr/bin/env bash
+# Company Brain command line. Run `scripts/brain help` for the list of commands.
+# Exit codes: 0 ok, 1 check failed, 2 usage error, 3 engine not reachable.
+
+set -u
+set -o pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+ROOT="$(cd "$SCRIPT_DIR/.." && pwd -P)"
+COMPOSE_FILE="$ROOT/engine/docker-compose.yml"
+ENV_FILE="$ROOT/engine/.env"
+ENV_EXAMPLE="$ROOT/engine/.env.example"
+MCP_URL="${BRAIN_MCP_URL:-http://localhost:8000/mcp/}"
+_base="${MCP_URL%/}"
+HEALTH_URL="${_base%/mcp}/health"
+
+EXIT_OK=0
+EXIT_FAILED=1
+EXIT_USAGE=2
+EXIT_ENGINE=3
+
+usage() {
+  cat <<'USAGE'
+Company Brain
+
+Usage: scripts/brain <command> [options]
+
+  setup                 check prerequisites, create engine/.env, install Python packages
+  up                    start the engine (FalkorDB and the MCP server)
+  down [-v]             stop the engine; -v also deletes the graph data
+  status                engine health, one line
+  doctor                check every prerequisite and the live MCP tool list
+  ingest [--dry-run] [paths...]
+                        send markdown pages to the graph; unchanged pages are not sent again
+  query "<question>" --as <role> [--json]
+                        facts with their source page, limited to the role's groups
+  check                 run the repo checks (counts, freshness, safety guard)
+  reset [--yes]         clear the graph and the ingest state
+  help                  show this text
+
+Exit codes: 0 ok, 1 check failed, 2 usage error, 3 engine not reachable.
+USAGE
+}
+
+have() { command -v "$1" >/dev/null 2>&1; }
+
+die_usage() {
+  echo "error: $1" >&2
+  echo "Run 'scripts/brain help' for usage." >&2
+  exit "$EXIT_USAGE"
+}
+
+# Read NAME from the shell environment, then from engine/.env. Prints the value.
+env_value() {
+  local name="$1" value
+  value="$(printenv "$name" 2>/dev/null || true)"
+  if [ -z "$value" ] && [ -f "$ENV_FILE" ]; then
+    value="$(grep -E "^[[:space:]]*(export[[:space:]]+)?${name}=" "$ENV_FILE" | tail -n 1 | sed -E "s/^[^=]*=//; s/[[:space:]]+#.*$//; s/^[\"']//; s/[\"'][[:space:]]*$//; s/[[:space:]]+$//")"
+  fi
+  printf '%s' "$value"
+}
+
+has_key() { [ -n "$(env_value OPENAI_API_KEY)" ]; }
+
+# `docker info` can hang when Docker Desktop is unwell, so it gets a time limit.
+docker_running() {
+  have docker || return 1
+  if have perl; then
+    perl -e 'alarm 20; exec @ARGV' docker info >/dev/null 2>&1
+  else
+    docker info >/dev/null 2>&1
+  fi
+}
+
+compose() { docker compose -f "$COMPOSE_FILE" --project-directory "$ROOT/engine" "$@"; }
+
+health_ok() {
+  have curl && curl -fsS --max-time 5 "$HEALTH_URL" >/dev/null 2>&1
+}
+
+node_major() { node -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0; }
+
+need_uv() {
+  if ! have uv; then
+    echo "error: uv is not installed. See https://docs.astral.sh/uv/ and then run: scripts/brain setup" >&2
+    exit "$EXIT_FAILED"
+  fi
+}
+
+py() {
+  need_uv
+  local script="$1"
+  shift
+  uv run --quiet --project "$ROOT" python "$SCRIPT_DIR/$script" "$@"
+}
+
+# ---- checks shared by setup and doctor -----------------------------------
+
+FAILS=0
+pass() { echo "PASS  $1"; }
+fail() { echo "FAIL  $1"; FAILS=$((FAILS + 1)); }
+warn() { echo "WARN  $1"; }
+
+check_tools() {
+  if have docker; then pass "docker is installed"; else fail "docker is not installed (install Docker Desktop)"; fi
+  if docker_running; then pass "docker daemon is running"; else fail "docker daemon is not running (start Docker Desktop)"; fi
+  if have docker && docker compose version >/dev/null 2>&1; then
+    pass "docker compose is available"
+  else
+    fail "docker compose is not available"
+  fi
+  if have node && [ "$(node_major)" -ge 18 ] 2>/dev/null; then
+    pass "node $(node --version) (18 or newer)"
+  elif have node; then
+    fail "node $(node --version) is too old (18 or newer is needed)"
+  else
+    fail "node is not installed (18 or newer is needed)"
+  fi
+  if have uv; then pass "uv is installed"; else fail "uv is not installed (https://docs.astral.sh/uv/)"; fi
+  if have jq; then pass "jq is installed"; else fail "jq is not installed"; fi
+  if have perl; then pass "perl is installed"; else fail "perl is not installed"; fi
+}
+
+check_key() {
+  if has_key; then
+    pass "OPENAI_API_KEY is set"
+  else
+    fail "OPENAI_API_KEY is not set (put it in engine/.env or export it)"
+  fi
+}
+
+# ---- commands --------------------------------------------------------------
+
+cmd_setup() {
+  [ $# -eq 0 ] || die_usage "setup takes no arguments"
+  echo "Checking prerequisites"
+  check_tools
+
+  echo
+  if [ -f "$ENV_FILE" ]; then
+    echo "engine/.env already exists, left as it is"
+  elif [ -f "$ENV_EXAMPLE" ]; then
+    cp "$ENV_EXAMPLE" "$ENV_FILE" && chmod 600 "$ENV_FILE"
+    echo "Created engine/.env from engine/.env.example"
+  else
+    fail "engine/.env.example is missing"
+  fi
+
+  if have uv; then
+    echo "Installing Python packages (uv sync)"
+    if (cd "$ROOT" && uv sync --quiet); then pass "Python packages are installed"; else fail "uv sync failed"; fi
+  fi
+
+  local roster="$ROOT/.claude/safety-roster"
+  if [ -f "$roster" ]; then
+    echo ".claude/safety-roster already exists, left as it is"
+  elif [ -f "$roster.example" ]; then
+    cp "$roster.example" "$roster"
+    echo "Created .claude/safety-roster from the example"
+  else
+    warn ".claude/safety-roster.example was not found, so no safety roster was created"
+  fi
+
+  echo
+  if ! has_key; then
+    echo "Next: put your OpenAI API key in engine/.env (OPENAI_API_KEY=...), then run: scripts/brain up"
+  else
+    echo "Next: scripts/brain up"
+  fi
+  if [ "$FAILS" -ne 0 ]; then
+    echo "$FAILS check(s) failed above. Fix them, then run scripts/brain setup again."
+    exit "$EXIT_FAILED"
+  fi
+}
+
+cmd_up() {
+  [ $# -eq 0 ] || die_usage "up takes no arguments"
+  if ! has_key; then
+    echo "error: OPENAI_API_KEY is not set. Put it in engine/.env or export it. Run 'scripts/brain setup' first if engine/.env does not exist." >&2
+    exit "$EXIT_FAILED"
+  fi
+  if ! docker_running; then
+    echo "error: the Docker daemon is not running. Start Docker Desktop and try again." >&2
+    exit "$EXIT_ENGINE"
+  fi
+  compose up -d || exit "$EXIT_ENGINE"
+  printf 'Waiting for the engine'
+  local i=0
+  while [ "$i" -lt 60 ]; do
+    if health_ok; then
+      echo
+      echo "engine: healthy ($MCP_URL)"
+      echo "Graph browser: http://localhost:3000"
+      return 0
+    fi
+    printf '.'
+    sleep 2
+    i=$((i + 1))
+  done
+  echo
+  echo "error: the engine did not become healthy in 120 seconds. See: docker compose -f engine/docker-compose.yml logs" >&2
+  exit "$EXIT_ENGINE"
+}
+
+cmd_down() {
+  local volumes=""
+  case "${1:-}" in
+    "") ;;
+    -v | --volumes) volumes="-v" ;;
+    *) die_usage "down takes only -v" ;;
+  esac
+  [ $# -le 1 ] || die_usage "down takes only -v"
+  if ! docker_running; then
+    echo "error: the Docker daemon is not running." >&2
+    exit "$EXIT_ENGINE"
+  fi
+  if [ -n "$volumes" ]; then
+    compose down -v || exit "$EXIT_FAILED"
+    rm -rf "$ROOT/.brain"
+    echo "Engine stopped. Graph data and ingest state deleted."
+  else
+    compose down || exit "$EXIT_FAILED"
+    echo "Engine stopped. Graph data kept."
+  fi
+}
+
+cmd_status() {
+  [ $# -eq 0 ] || die_usage "status takes no arguments"
+  if health_ok; then
+    echo "engine: healthy ($MCP_URL)"
+  else
+    echo "engine: not reachable at $HEALTH_URL (start it with: scripts/brain up)"
+    exit "$EXIT_ENGINE"
+  fi
+}
+
+cmd_doctor() {
+  [ $# -eq 0 ] || die_usage "doctor takes no arguments"
+  check_tools
+  check_key
+
+  if health_ok; then
+    pass "engine health ($HEALTH_URL)"
+    local tools missing=""
+    if tools="$(py brain_mcp.py tools 2>/dev/null)"; then
+      for tool in add_memory search_memory_facts; do
+        printf '%s\n' "$tools" | grep -qx "$tool" || missing="$missing $tool"
+      done
+      if [ -z "$missing" ]; then
+        pass "MCP tool list has add_memory and search_memory_facts ($(printf '%s\n' "$tools" | wc -l | tr -d ' ') tools)"
+      else
+        fail "MCP tool list is missing:$missing"
+      fi
+    else
+      fail "could not list the MCP tools at $MCP_URL"
+    fi
+  else
+    fail "engine health ($HEALTH_URL is not answering; run: scripts/brain up)"
+    fail "MCP tool list (engine not reachable)"
+  fi
+
+  # Extra, does not fail on a network problem: is the configured model one the API serves?
+  if has_key && have curl; then
+    local model api code
+    model="$(env_value MODEL_NAME)"; model="${model:-gpt-6-luna}"
+    api="$(env_value OPENAI_API_URL)"; api="${api:-https://api.openai.com/v1}"
+    code="$(OPENAI_API_KEY="$(env_value OPENAI_API_KEY)" sh -c 'curl -s -o /dev/null -w "%{http_code}" --max-time 15 -H "Authorization: Bearer $OPENAI_API_KEY" "$0"' "${api%/}/models/$model" 2>/dev/null || true)"
+    case "$code" in
+      200) pass "model $model is served by the API" ;;
+      401) fail "the API rejected OPENAI_API_KEY (HTTP 401)" ;;
+      404) fail "model $model is not served by the API (set MODEL_NAME in engine/.env)" ;;
+      *) warn "could not confirm model $model with the API (HTTP ${code:-none})" ;;
+    esac
+  fi
+
+  echo
+  if [ "$FAILS" -eq 0 ]; then
+    echo "All checks passed."
+  else
+    echo "$FAILS check(s) failed."
+    exit "$EXIT_FAILED"
+  fi
+}
+
+cmd_check() {
+  [ $# -eq 0 ] || die_usage "check takes no arguments"
+  local failed=0
+
+  run_check() {
+    local label="$1" file="$2"
+    shift 2
+    echo "== $label"
+    if [ ! -f "$ROOT/$file" ]; then
+      echo "FAIL  $label: $file is missing"
+      failed=$((failed + 1))
+      return
+    fi
+    if (cd "$ROOT" && "$@"); then
+      echo "PASS  $label"
+    else
+      echo "FAIL  $label (exit $?)"
+      failed=$((failed + 1))
+    fi
+  }
+
+  if ! have node; then
+    echo "FAIL  node is not installed; the counts and freshness checks need it"
+    failed=$((failed + 2))
+  else
+    run_check "counts" scripts/refresh-counts.mjs node scripts/refresh-counts.mjs --check
+    run_check "freshness" scripts/freshness.mjs node scripts/freshness.mjs
+  fi
+  run_check "safety guard" .claude/hooks/safety-guard-test.sh bash .claude/hooks/safety-guard-test.sh
+
+  echo
+  if [ "$failed" -eq 0 ]; then
+    echo "All checks passed."
+  else
+    echo "$failed check(s) failed."
+    exit "$EXIT_FAILED"
+  fi
+}
+
+cmd_reset() {
+  local yes=0
+  case "${1:-}" in
+    "") ;;
+    --yes | -y) yes=1 ;;
+    *) die_usage "reset takes only --yes" ;;
+  esac
+  [ $# -le 1 ] || die_usage "reset takes only --yes"
+
+  if ! health_ok; then
+    echo "error: the engine is not reachable, so the graph cannot be cleared. Nothing was changed." >&2
+    echo "Start it with 'scripts/brain up', or delete everything with 'scripts/brain down -v'." >&2
+    exit "$EXIT_ENGINE"
+  fi
+  if [ "$yes" -ne 1 ]; then
+    printf 'This clears every graph group and the ingest state in .brain/. Your markdown files are not touched.\nType yes to continue: '
+    local answer=""
+    read -r answer || true
+    if [ "$answer" != "yes" ]; then
+      echo "Cancelled. Nothing was changed."
+      exit "$EXIT_FAILED"
+    fi
+  fi
+  py brain_mcp.py clear || exit $?
+  rm -rf "$ROOT/.brain"
+  echo "Ingest state removed. Run 'scripts/brain ingest' to build the graph again."
+}
+
+main() {
+  local command="${1:-}"
+  [ $# -gt 0 ] && shift
+  case "$command" in
+    setup) cmd_setup "$@" ;;
+    up) cmd_up "$@" ;;
+    down) cmd_down "$@" ;;
+    status) cmd_status "$@" ;;
+    doctor) cmd_doctor "$@" ;;
+    ingest) py brain_ingest.py "$@" ;;
+    query) py brain_query.py "$@" ;;
+    check) cmd_check "$@" ;;
+    reset) cmd_reset "$@" ;;
+    help | -h | --help) usage ;;
+    "") usage >&2; exit "$EXIT_USAGE" ;;
+    *) die_usage "unknown command: $command" ;;
+  esac
+}
+
+main "$@"

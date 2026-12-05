@@ -1,0 +1,18 @@
+# Which graph groups each role can query with `brain query "<question>" --as <role>`.
+#
+# This is demo-level filtering, not security. The engine has no authentication:
+# anyone who can reach http://localhost:8000 can read every group. Use roles to
+# keep answers relevant to the person asking, and do not rely on them to keep
+# anything secret.
+#
+# Groups come from the folder a page lives in:
+#   company-wiki/**         -> company
+#   decisions/**            -> decisions
+#   departments/<slug>/**   -> the slug with every "-" replaced by "_"
+#                              (departments/customer-support -> customer_support)
+#
+# "*" means every group. Replace these example roles with your own.
+roles:
+  executive: "*"
+  finance: [company, decisions, finance]
+  operations: [company, decisions, operations]
