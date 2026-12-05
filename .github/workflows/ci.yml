@@ -1,0 +1,107 @@
+# Runs the repo checks on every pull request and on every push to main.
+#
+# checks   needs no secrets: counts, freshness, the safety guard test, the unit
+#          tests, and the fresh-clone setup test without its live part.
+# engine   starts the real engine in Docker and runs the integration tests.
+#          It needs the OPENAI_API_KEY repository secret and makes paid model
+#          calls. When the secret is empty (a fork, or a repo that has not set
+#          it) every step after the first is skipped and the job stays green.
+
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: astral-sh/setup-uv@v6
+
+      - name: Make sure jq is installed
+        run: jq --version || (sudo apt-get update && sudo apt-get install -y jq)
+
+      - name: Counts match the disk
+        run: node scripts/refresh-counts.mjs --check
+
+      - name: No expired page is still marked current
+        run: node scripts/freshness.mjs
+
+      - name: Safety guard test
+        run: bash .claude/hooks/safety-guard-test.sh
+
+      - name: Install Python packages
+        run: uv sync
+
+      - name: Unit tests
+        run: uv run pytest -q tests/unit
+
+      - name: Fresh-clone setup test (no live engine)
+        run: bash tests/setup/test_fresh_clone.sh --no-live
+
+  engine:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+    steps:
+      - name: Is the OPENAI_API_KEY secret set
+        id: key
+        run: |
+          if [ -n "$OPENAI_API_KEY" ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "The OPENAI_API_KEY secret is empty, so the engine tests are skipped." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.key.outputs.present == 'true'
+
+      - uses: astral-sh/setup-uv@v6
+        if: steps.key.outputs.present == 'true'
+
+      - name: Install Python packages
+        if: steps.key.outputs.present == 'true'
+        run: uv sync
+
+      - name: Start the engine (docker compose)
+        if: steps.key.outputs.present == 'true'
+        run: scripts/brain up
+
+      - name: Doctor
+        if: steps.key.outputs.present == 'true'
+        run: scripts/brain doctor
+
+      - name: Engine integration tests
+        if: steps.key.outputs.present == 'true'
+        run: |
+          uv run pytest -m engine -q -rs | tee engine-tests.log
+          if grep -Eq '[0-9]+ skipped' engine-tests.log; then
+            echo "Engine tests were skipped with the engine up. That is a failure here."
+            exit 1
+          fi
+
+      - name: Engine logs, on failure
+        if: failure() && steps.key.outputs.present == 'true'
+        run: docker compose -f engine/docker-compose.yml --project-directory engine logs --no-color --tail 300
+
+      - name: Stop the engine and delete its data
+        if: always() && steps.key.outputs.present == 'true'
+        run: scripts/brain down -v
