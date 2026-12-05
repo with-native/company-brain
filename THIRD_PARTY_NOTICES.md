@@ -120,6 +120,8 @@ No Graphiti source code is copied into this repo. The upstream repository has no
 
 The engine also runs FalkorDB as an unmodified container image. FalkorDB is distributed by its authors under their own terms: at the time of writing it is dual-licensed under the Server Side Public License v1 or the GNU Affero General Public License v3. This repository does not copy or change any FalkorDB code. Check the terms at https://github.com/FalkorDB/FalkorDB before you offer the engine to others as a hosted service.
 
+With the Anthropic setup (option B in `engine/.env.example`) the engine also runs Ollama (https://github.com/ollama/ollama, MIT License) as an unmodified container image, and Ollama downloads the `nomic-embed-text` embedding model, which its authors publish under the Apache License 2.0. Neither is copied into this repo.
+
 ---
 
 ## Which files are original
