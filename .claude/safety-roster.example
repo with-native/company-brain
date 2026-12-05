@@ -1,0 +1,49 @@
+# Safety guard tier roster - EXAMPLE
+#
+# The guard reads the first of these that exists:
+#   1. $SAFETY_GUARD_ROSTER          (wherever you point it)
+#   2. .claude/safety-roster         (this project, gitignored)
+#   3. ~/.claude/safety-roster       (this machine, all projects)
+#
+# `scripts/brain setup` copies this file to .claude/safety-roster for you.
+# By hand:  cp .claude/safety-roster.example .claude/safety-roster
+#
+# Then open .claude/safety-roster in your own editor and replace the
+# addresses below. The guard treats a change to the roster as a change to
+# the gate itself, so an agent cannot make that edit without an approval.
+#
+# The real file is gitignored on purpose. Who is trusted on a machine is a
+# decision for that machine, not a fact about the repository.
+#
+# Identities are git committer emails, lowercased, compared exactly.
+# Check yours with:  git config user.email
+#
+# The tiers:
+#   owner    Carries the consequences. Gets a warning, not a block, on
+#            destructive internal actions (for example clearing the graph).
+#            Confirms anything that changes a live system or reaches a
+#            person outside the company.
+#   trusted  Works in the brain daily and is accountable for it. Confirms
+#            everything guarded.
+#   (team)   Everyone else, including every address not listed here.
+#            Confirms destructive internal actions. Needs an owner's
+#            approval for anything that changes a live system or reaches a
+#            person outside the company. Not listed here: it is the default.
+#
+# An identity that does not resolve at all (no git email set) is treated as
+# team. That is deliberate: an unattended run is exactly where the identity
+# tends to be missing.
+#
+# A key that is present here REPLACES the built-in list for that tier.
+# Until you replace the placeholder addresses, nobody is an owner and every
+# person is on the team tier.
+
+owner: you@yourcompany.example
+trusted: colleague@yourcompany.example
+
+# Hostnames of live systems that can be reached from a shell. A shell command
+# that mentions one of these is treated as an action that reaches outside the
+# company, so a blocked tool call cannot be retried as a direct API call.
+# Leave this empty until you have real hostnames: a wrong entry blocks
+# working commands.
+guarded-hosts:
