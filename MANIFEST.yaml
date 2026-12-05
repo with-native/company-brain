@@ -1,0 +1,112 @@
+# MANIFEST: what an agent loads, and when.
+#
+# An agent decides what to read by looking here, not by searching around.
+# Every entry declares where the pages live, which ring they belong to and
+# which kinds of work call for them.
+#
+#   ring 0  always in context. Very few files qualify.
+#   ring 1  loaded on demand, based on the work in hand. Ingested by the engine.
+#   ring 2  never preloaded. Searched when needed, or never read by agents at all.
+#
+# Rule of thumb: a page earns ring 1 only if it is needed more than once a
+# month. Everything else stays in ring 2.
+#
+# `group` is the graph group the engine files a path under. It is derived from
+# the path by scripts/brain ingest. It is shown here for the reader, and
+# changing it here changes nothing.
+
+version: 1
+updated: [YYYY-MM-DD]
+
+rings:
+  0: always in context
+  1: loaded on demand, based on the type of work
+  2: never preloaded, searched or left alone
+
+files:
+  # --- ring 0: the bare minimum ---
+  - path: CLAUDE.md
+    ring: 0
+
+  # --- ring 1: company-wide facts ---
+  - path: company-wiki/company/overview.md
+    ring: 1
+    group: company
+    load_when: [describing the company, anything a customer will read, onboarding, terminology]
+
+  - path: company-wiki/company/team.md
+    ring: 1
+    group: company
+    load_when: [who owns this, who approves this, escalation, roles]
+
+  - path: company-wiki/company/systems.md
+    ring: 1
+    group: company
+    load_when: [which system holds this record, two systems disagree, integration, data source]
+
+  - path: company-wiki/policies/**
+    ring: 1
+    group: company
+    load_when: [is this allowed, approval limits, compliance, exceptions]
+
+  - path: company-wiki/**
+    ring: 1
+    group: company
+    load_when: [any company-wide question not covered by a narrower entry above]
+
+  # --- ring 1: how each department works ---
+  - path: departments/*/department.md
+    ring: 1
+    group: "<dept-slug>, with - replaced by _"
+    load_when: [the task names the department, who in this department, which systems it uses]
+
+  - path: departments/*/workflows/*/workflow.md
+    ring: 1
+    group: "<dept-slug>, with - replaced by _"
+    load_when: [the task names the workflow, what happens after this step, where does it slow down]
+
+  - path: departments/*/workflows/*/processes/*.md
+    ring: 1
+    group: "<dept-slug>, with - replaced by _"
+    load_when: [carrying out the process, changing a step, the agent-shaped step, who approves the write]
+
+  - path: departments/**
+    ring: 1
+    group: "<dept-slug>, with - replaced by _"
+    load_when: [any department question not covered by a narrower entry above]
+    # Mark a department confidential here if only some roles should load it,
+    # and remove its group from those roles in scripts/roles.yaml:
+    # confidential: true
+    # never_in: [output to third parties]
+
+  # --- ring 2: searched when needed ---
+  - path: decisions/**
+    ring: 2
+    group: decisions
+    append_only: true
+    load_when: [why did we choose this, history, what changed, reopening a past decision]
+
+  # --- ring 2: never ingested, never preloaded ---
+  - path: raw/**
+    ring: 2
+    ingest: false
+    load_when: [distilling new material into a page, checking a page against its source]
+    note: unprocessed input. Not a citable source on its own
+
+  - path: archive/**
+    ring: 2
+    ingest: false
+    load_when: [the user asks for a retired page by name]
+
+# Skipped everywhere: folders named _template, files named _template.md, and
+# any page whose frontmatter values still start with "[" or "{{".
+
+# Who consumes this brain. Keep it current: if the structure changes, these
+# consumers need to be updated too.
+consumers:
+  - name: claude-code
+    how: opens this repo directly. Loads CLAUDE.md, the rules in .claude/rules/, the skills in .claude/skills/, and the engine through the "brain" server in .mcp.json
+  - name: any MCP client
+    how: connects to the engine at http://localhost:8000/mcp/ (no authentication, localhost only). Sees the graph, not the files
+  # - name: [automation]
+  #   how: [read-only clone, refreshed on push]
