@@ -38,12 +38,20 @@ services:
     depends_on:
       brain-db:
         condition: service_healthy
+      brain-embed-pull:
+        condition: service_completed_successfully
+        required: false
     ports:
       - "127.0.0.1:8000:8000" # MCP endpoint at /mcp/, health at /health
     environment:
+      LLM_PROVIDER: "${LLM_PROVIDER:-openai}"
       OPENAI_API_KEY: "${OPENAI_API_KEY:-}"
+      ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY:-}"
       MODEL_NAME: "${MODEL_NAME:-gpt-6-luna}"
+      EMBEDDER_API_URL: "${EMBEDDER_API_URL:-https://api.openai.com/v1}"
+      EMBEDDER_API_KEY: "${EMBEDDER_API_KEY:-${OPENAI_API_KEY:-}}"
       EMBEDDER_MODEL: "${EMBEDDER_MODEL:-text-embedding-3-small}"
+      EMBEDDER_DIM: "${EMBEDDER_DIM:-1536}"
       GRAPHITI_GROUP_ID: "${GRAPHITI_GROUP_ID:-company}"
       SEMAPHORE_LIMIT: "${SEMAPHORE_LIMIT:-5}"
       GRAPHITI_TELEMETRY_ENABLED: "${GRAPHITI_TELEMETRY_ENABLED:-false}"
@@ -59,6 +67,35 @@ services:
       retries: 6
       start_period: 20s
 
+  # Local embeddings, only started with COMPOSE_PROFILES=local-embed (the
+  # Anthropic setup in engine/.env.example). Not published on any host port.
+  brain-embed:
+    image: ollama/ollama:0.40.19@sha256:7e8c7ba387b11b09dcce1eff1118b1ab433564ed263434a7730c209f2ee346f4
+    profiles: ["local-embed"]
+    restart: unless-stopped
+    volumes:
+      - brain_embed:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 5s
+
+  # Downloads the embedding model once, then exits.
+  brain-embed-pull:
+    image: ollama/ollama:0.40.19@sha256:7e8c7ba387b11b09dcce1eff1118b1ab433564ed263434a7730c209f2ee346f4
+    profiles: ["local-embed"]
+    depends_on:
+      brain-embed:
+        condition: service_healthy
+    environment:
+      OLLAMA_HOST: "http://brain-embed:11434"
+    entrypoint: ["ollama", "pull", "${EMBEDDER_MODEL:-nomic-embed-text}"]
+    restart: "no"
+
 volumes:
   brain_graph:
+    driver: local
+  brain_embed:
     driver: local

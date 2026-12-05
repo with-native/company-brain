@@ -12,7 +12,7 @@
 #
 # The live part (start the engine, doctor, the engine tests, stop the engine)
 # runs only when the Docker daemon answers AND the environment has
-# OPENAI_API_KEY. The key is read from the environment only. This script never
+# OPENAI_API_KEY or ANTHROPIC_API_KEY. The key is read from the environment only. This script never
 # writes it to disk and never prints it. The live part uses its own Docker
 # Compose project name, so it cannot touch the containers or the graph data of
 # an engine you already have. If one is already running on the engine ports,
@@ -243,8 +243,8 @@ if [ "$NO_LIVE" -eq 1 ]; then
   LIVE_SKIP="--no-live was given"
 elif [ "$DOCKER_OK" -eq 0 ]; then
   if have docker; then LIVE_SKIP="the Docker daemon is not answering (docker info failed)"; else LIVE_SKIP="docker is not installed"; fi
-elif [ -z "${OPENAI_API_KEY:-}" ]; then
-  LIVE_SKIP="OPENAI_API_KEY is not set in the environment"
+elif [ -z "${OPENAI_API_KEY:-}" ] && [ -z "${ANTHROPIC_API_KEY:-}" ]; then
+  LIVE_SKIP="neither OPENAI_API_KEY nor ANTHROPIC_API_KEY is set in the environment"
 else
   for port in 6379 3000 8000; do
     if port_busy "$port"; then
@@ -262,7 +262,14 @@ if [ -n "$LIVE_SKIP" ]; then
   skip "uv run pytest -m engine -q"
   skip "scripts/brain down -v"
 else
-  echo "Live part: Docker answers and OPENAI_API_KEY is in the environment. Compose project: $LIVE_PROJECT"
+  if [ -z "${OPENAI_API_KEY:-}" ]; then
+    # Anthropic key only: use option B from engine/.env.example (local embeddings).
+    export LLM_PROVIDER=anthropic COMPOSE_PROFILES=local-embed
+    export MODEL_NAME="${MODEL_NAME:-claude-haiku-5-5}"
+    export EMBEDDER_API_URL=http://brain-embed:11434/v1 EMBEDDER_API_KEY=local
+    export EMBEDDER_MODEL=nomic-embed-text EMBEDDER_DIM=768
+  fi
+  echo "Live part: Docker answers and a model API key is in the environment. Compose project: $LIVE_PROJECT"
   export COMPOSE_PROJECT_NAME="$LIVE_PROJECT"
   ENGINE_STARTED=1
   if step "scripts/brain up" 0 scripts/brain up; then

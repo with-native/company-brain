@@ -9,7 +9,7 @@ server:
   port: 8000
 
 llm:
-  provider: "openai"
+  provider: ${LLM_PROVIDER:openai} # openai or anthropic
   model: ${MODEL_NAME:gpt-6-luna}
   max_tokens: 4096
 
@@ -17,16 +17,23 @@ llm:
     openai:
       api_key: ${OPENAI_API_KEY}
       api_url: ${OPENAI_API_URL:https://api.openai.com/v1}
+    anthropic:
+      api_key: ${ANTHROPIC_API_KEY}
+      api_url: ${ANTHROPIC_API_URL:https://api.anthropic.com}
+      max_retries: 3
 
+# The embedder speaks the OpenAI embeddings API. It is OpenAI itself by default,
+# or the local brain-embed service (Ollama) when you run on an Anthropic key,
+# because Anthropic has no embedding model.
 embedder:
   provider: "openai"
   model: ${EMBEDDER_MODEL:text-embedding-3-small}
-  dimensions: 1536
+  dimensions: ${EMBEDDER_DIM:1536}
 
   providers:
     openai:
-      api_key: ${OPENAI_API_KEY}
-      api_url: ${OPENAI_API_URL:https://api.openai.com/v1}
+      api_key: ${EMBEDDER_API_KEY}
+      api_url: ${EMBEDDER_API_URL:https://api.openai.com/v1}
 
 database:
   provider: "falkordb"

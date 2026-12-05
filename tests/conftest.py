@@ -27,7 +27,7 @@ if str(SCRIPTS) not in sys.path:
 def pytest_configure(config: pytest.Config) -> None:
     config.addinivalue_line(
         "markers",
-        "engine: needs the live engine (Docker, FalkorDB, the MCP server) and OPENAI_API_KEY; "
+        "engine: needs the live engine (Docker, FalkorDB, the MCP server) and a model API key; "
         "skipped with a message when any of them is missing",
     )
 

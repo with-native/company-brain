@@ -4,7 +4,7 @@ Run with:  uv run pytest -m engine -v
 
 Every graph group these tests write to starts with a random throwaway prefix,
 so real data is never read or changed. The groups are cleared at the end.
-The tests skip (with the reason) when Docker, the engine or OPENAI_API_KEY is
+The tests skip (with the reason) when Docker, the engine or a model API key is
 missing. They do not start the engine: run `scripts/brain up` first.
 
 The tests run in file order and build on each other: ingest, search,
@@ -34,14 +34,17 @@ INGEST_TIMEOUT = "900"
 
 
 def _key_present(repo_root: Path) -> bool:
-    if os.environ.get("OPENAI_API_KEY"):
+    names = ("OPENAI_API_KEY", "ANTHROPIC_API_KEY")
+    if any(os.environ.get(name) for name in names):
         return True
     env_file = repo_root / "engine" / ".env"
     if not env_file.is_file():
         return False
     for line in env_file.read_text().splitlines():
-        if line.strip().startswith("OPENAI_API_KEY="):
-            return bool(line.split("=", 1)[1].strip().strip("'\""))
+        for name in names:
+            if line.strip().startswith(name + "="):
+                if line.split("=", 1)[1].strip().strip("'\""):
+                    return True
     return False
 
 
@@ -55,7 +58,7 @@ def _skip_reason(repo_root: Path) -> str | None:
     if docker.returncode != 0:
         return "the Docker daemon is not running"
     if not _key_present(repo_root):
-        return "OPENAI_API_KEY is not set (shell or engine/.env)"
+        return "no OPENAI_API_KEY or ANTHROPIC_API_KEY is set (shell or engine/.env)"
     try:
         brain_mcp.check_health()
     except brain_mcp.EngineUnreachable as exc:

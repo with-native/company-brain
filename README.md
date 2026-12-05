@@ -40,7 +40,7 @@ This repo is a working version you can run on a laptop in an afternoon. It's a t
 - [Node.js](https://nodejs.org) 18 or later
 - [uv](https://docs.astral.sh/uv/) (it manages Python for you)
 - [jq](https://jqlang.github.io/jq/), plus `git`, `curl` and `perl` (already on macOS and most Linux systems)
-- An OpenAI API key. The engine uses it to read your pages into the graph and to search them.
+- An OpenAI API key or an Anthropic API key. The engine uses it to read your pages into the graph. With OpenAI the same key covers search. With Anthropic the engine also starts a small local service for search, which adds about 2.5 GB to the first download.
 - [Claude Code](https://claude.com/claude-code), for the setup interview and the skills
 
 ## Quick start
@@ -53,7 +53,7 @@ cd company-brain
 # 2. Check prerequisites and create engine/.env
 scripts/brain setup
 
-# 3. Open engine/.env and set OPENAI_API_KEY=...
+# 3. Open engine/.env and set your key (OpenAI, or Anthropic: follow option B in that file)
 
 # 4. Start the engine and confirm everything is healthy
 scripts/brain up
@@ -137,7 +137,7 @@ Be clear about what this is. It's a demonstration of how answers can be scoped b
 - **The role is whatever the caller says it is.** Nothing verifies it.
 - **The files are readable by anyone with the repo.** Git access is the real boundary for the markdown.
 
-Run it on one machine, with knowledge you're comfortable having on that machine, until proper access control is in front of it. Your pages are also sent to OpenAI when they're loaded and searched, so leave out anything that can't go there.
+Run it on one machine, with knowledge you're comfortable having on that machine, until proper access control is in front of it. Your pages are also sent to your model provider (OpenAI or Anthropic) when they're loaded, and to OpenAI when they're searched if you use the OpenAI setup, so leave out anything that can't go there.
 
 ## What Native adds on a real deployment
 

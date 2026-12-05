@@ -24,7 +24,7 @@ The company brain for **{{company_name}}**: the versioned knowledge that every a
 
 **Never written here, in any file, for any reason:**
 
-- Credentials, tokens, keys or password hints. The one key the engine needs lives in `engine/.env`, which is gitignored, or in the environment as `OPENAI_API_KEY`.
+- Credentials, tokens, keys or password hints. The one key the engine needs lives in `engine/.env`, which is gitignored, or in the environment (`OPENAI_API_KEY` or `ANTHROPIC_API_KEY`).
 - Personal opinions about a named individual, or anyone's personal life.
 - {{extra_boundary_item}}
 - Anything you would not hand a new hire on their first day.
