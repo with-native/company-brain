@@ -13,7 +13,7 @@ A working company brain you can run on a laptop in an afternoon: your company wr
 
 We build company brains, and the agents that work from them, for a living: 250+ AI deployments, from Fortune 500 companies to PE-backed ones. What's in here is the structure we start from.
 
-Built by [Native](https://withnative.com). The full write-up is at [withnative.com/company-brain](https://withnative.com/company-brain).
+Built by [Native](https://withnative.com). The full write-up is at [withnative.com/resources/company-brain](https://withnative.com/resources/company-brain).
 
 ---
 
