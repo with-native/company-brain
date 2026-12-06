@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://img.shields.io/badge/Claude_Code-Ready-blueviolet?style=for-the-badge" alt="Claude Code ready" />
+  <img src="https://img.shields.io/badge/Works_with-Any_AI_agent-blueviolet?style=for-the-badge" alt="Works with any AI agent" />
   <img src="https://img.shields.io/badge/Knowledge_graph-Temporal-orange?style=for-the-badge" alt="Temporal knowledge graph" />
   <img src="https://img.shields.io/badge/Every_fact-Owned_and_dated-green?style=for-the-badge" alt="Every fact owned and dated" />
   <img src="https://img.shields.io/badge/License-MIT-blue?style=for-the-badge" alt="MIT License" />
@@ -9,11 +9,11 @@
 
 **Give every AI agent in your company the same memory, with an owner, a source and a date on every fact.**
 
-A working company brain you can run on a laptop in an afternoon: your company written down as plain files, a knowledge graph that keeps the history of every fact, a set of agent skills that set it up, query it and keep it current, and a safety guard in front of every action. It ships empty. You fill it with your own company.
+A working company brain you can run on a laptop in an afternoon: your company written down as plain files, a knowledge graph that keeps the history of every fact, a set of agent skills that set it up, query it and keep it current, and a safety guard in front of every action. It works with the agent you already use: a coding agent, a chat agent, or your own harness. It ships empty. You fill it with your own company.
 
 We build company brains, and the agents that work from them, for a living: 250+ AI deployments, from Fortune 500 companies to PE-backed ones. What's in here is the structure we start from.
 
-Built by [Native](https://withnative.com).
+Built by [Native](https://withnative.com). The full write-up is at [withnative.com/company-brain](https://withnative.com/company-brain).
 
 ---
 
@@ -34,7 +34,7 @@ Prompts don't get you there. A prompt is a copy of what somebody knew on the day
 | **1. Files** | Plain markdown in git: the company wiki, one folder per department, a decision log | Knowledge lives in people's heads and old chat threads. Nobody can review a change, and nobody can say who made it |
 | **2. Fact rules** | Every page carries an owner, a source, a verified date and a review interval. A check fails on a stale page that still claims to be current | Agents answer from pages nobody has looked at in a year, with the same confidence as a page checked last week |
 | **3. Engine** | A temporal knowledge graph ([Graphiti](https://github.com/getzep/graphiti) on FalkorDB) in Docker on your machine, served to agents over MCP | Agents have to read every file to answer one question, and a changed fact overwrites the old one with no record that it changed |
-| **4. Agents** | Skills for Claude Code that set up, load, query, maintain and review the brain, behind a tiered safety guard | The brain is a folder that someone has to remember to update, and it goes out of date in a month |
+| **4. Agents** | Skills that set up, load, query, maintain and review the brain, written as plain markdown any agent can follow, behind a tiered safety guard | The brain is a folder that someone has to remember to update, and it goes out of date in a month |
 
 "Temporal" means the graph keeps history. When a fact changes, the old one is marked as no longer valid. It isn't deleted, so you can always ask what was true before.
 
@@ -67,7 +67,7 @@ Then the four root files:
 
 ## Quick start
 
-You need [Docker](https://docs.docker.com/get-docker/) running, [Node.js](https://nodejs.org) 18 or later, [uv](https://docs.astral.sh/uv/), [jq](https://jqlang.github.io/jq/), [Claude Code](https://claude.com/claude-code), and an OpenAI or Anthropic API key. The first start downloads the engine, which is about 10.5 GB. With an Anthropic key it also starts a small local search service, which adds about 2.5 GB.
+You need [Docker](https://docs.docker.com/get-docker/) running, [Node.js](https://nodejs.org) 18 or later, [uv](https://docs.astral.sh/uv/), [jq](https://jqlang.github.io/jq/), an OpenAI or Anthropic API key, and an AI agent to work in the repo. The examples below use [Claude Code](https://claude.com/claude-code), and any other coding agent or harness works too (see [Use it with any agent](#use-it-with-any-agent)). The first start downloads the engine, which is about 10.5 GB. With an Anthropic key it also starts a small local search service, which adds about 2.5 GB.
 
 <table>
 <tr>
@@ -107,9 +107,9 @@ scripts/brain query \
 </td>
 <td width="50%">
 
-**Option B: Just ask Claude**
+**Option B: Just ask your agent**
 
-Do steps 1 to 4 on the left, then open the folder in Claude Code and say:
+Do steps 1 to 4 on the left, then open the folder in your coding agent and say:
 
 ```
 Set up the brain. Interview me about my
@@ -118,7 +118,7 @@ company pages, and map my first department
 down to the steps an agent could take on.
 ```
 
-Claude will:
+Your agent will:
 - Ask about your company, team and systems
 - Write your company pages, each with an owner, a source and a date
 - Map your first department: its core workflows, the processes in one of them, and the agent-shaped step in each
@@ -130,9 +130,23 @@ No manual markdown editing required. You can stop after one department and come 
 </tr>
 </table>
 
-The first time, Claude Code asks you to approve the project's `brain` MCP server and its hooks. Say yes to both. `scripts/brain setup` also creates `.claude/safety-roster`: add your git email under `owner:` there, or the safety guard treats you as a regular team member and blocks resets.
+In Claude Code, the first run asks you to approve the project's `brain` MCP server and its hooks. Say yes to both. `scripts/brain setup` also creates `.claude/safety-roster`: add your git email under `owner:` there, or the safety guard treats you as a regular team member and blocks resets.
 
 Answers come back as facts, each with the page it came from and the date that page was last verified. To stop the engine: `scripts/brain down`. To run every check at once: `scripts/brain check`.
+
+---
+
+## Use it with any agent
+
+Nothing in the brain itself belongs to one vendor. The knowledge is markdown, the engine speaks MCP, and the skills are instructions in plain files.
+
+| You use | How it connects |
+|---|---|
+| **Claude Code** | Opens the repo and loads everything: `CLAUDE.md`, the skills, the rules, the hooks and the `brain` MCP server from `.mcp.json` |
+| **Another coding agent** (Codex, Cursor, Gemini CLI and the like) | Reads `AGENTS.md` first, which gives it the load order and its role. Add the MCP server at `http://localhost:8000/mcp/` in that agent's own config. Each skill is a markdown file it can follow as written |
+| **Your own harness, or a chat or voice agent** | Connect any MCP client to `http://localhost:8000/mcp/`. The agent searches the graph before it answers and gives the source page and verified date with each fact. It needs no access to the files |
+
+One part is specific to Claude Code today: the safety guard and the session logger run as its hooks. In another runtime, put your own approval step in front of anything that deletes, sends or deploys.
 
 ---
 
@@ -140,7 +154,7 @@ Answers come back as facts, each with the page it came from and the date that pa
 
 ### The skills
 
-<!-- counts:skills -->5<!-- /counts:skills --> skills, each at `.claude/skills/<name>/SKILL.md`. A skill is a reusable instruction set that tells the agent how to do one job well.
+<!-- counts:skills -->5<!-- /counts:skills --> skills, each at `.claude/skills/<name>/SKILL.md`. A skill is a reusable instruction set, in plain markdown, that tells an agent how to do one job well.
 
 | Skill | What it does | Example prompt |
 |---|---|---|
