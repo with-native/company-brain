@@ -1,97 +1,197 @@
+<p align="center">
+  <img src="https://img.shields.io/badge/Claude_Code-Ready-blueviolet?style=for-the-badge" alt="Claude Code ready" />
+  <img src="https://img.shields.io/badge/Knowledge_graph-Temporal-orange?style=for-the-badge" alt="Temporal knowledge graph" />
+  <img src="https://img.shields.io/badge/Every_fact-Owned_and_dated-green?style=for-the-badge" alt="Every fact owned and dated" />
+  <img src="https://img.shields.io/badge/License-MIT-blue?style=for-the-badge" alt="MIT License" />
+</p>
+
 # Company Brain
 
-**By [Native](https://withnative.com).** An open starting point for the shared memory your AI agents read from and write to.
+**Give every AI agent in your company the same memory, with an owner, a source and a date on every fact.**
 
-A company brain is one place that holds how your company works: who owns what, how each department gets its work done, and why past decisions were made. People maintain it, and AI agents read it before they act and write back to it when something changes. Every fact in it has an owner, a source and a date, so an agent can tell you where an answer came from and how fresh it is.
+A working company brain you can run on a laptop in an afternoon: your company written down as plain files, a knowledge graph that keeps the history of every fact, a set of agent skills that set it up, query it and keep it current, and a safety guard in front of every action. It ships empty. You fill it with your own company.
 
-Without one, every agent you deploy learns your business from scratch, from whatever it was handed that day. With one, they all work from the same picture, and the picture gets better each time someone corrects it.
+We build company brains, and the agents that work from them, for a living: 250+ AI deployments, from Fortune 500 companies to PE-backed ones. What's in here is the structure we start from.
 
-This repo is a working version you can run on a laptop in an afternoon. It's a template: it ships empty, and you fill it with your own company.
+Built by [Native](https://withnative.com).
+
+---
+
+## What is a company brain?
+
+A company brain is one place that holds how your company works: who owns what, how each department gets its work done, and why past decisions were made. People maintain it. AI agents read it before they act and write back to it when something changes.
+
+Without one, every agent you deploy learns your business from scratch, from whatever it was handed that day. Ten agents end up with ten different pictures of the same company. With one, they all work from the same picture, and the picture gets better each time someone corrects it.
+
+Prompts don't get you there. A prompt is a copy of what somebody knew on the day they wrote it. A brain has an owner for every fact, a date it was last checked, and a record of what it used to say.
+
+---
 
 ## The four layers
 
-```
-  +---------------------------------------------------------------+
-  |  4. AGENTS      skills that set up, load, query and maintain   |
-  |                 the brain, behind a safety guard               |
-  +---------------------------------------------------------------+
-  |  3. ENGINE      a temporal knowledge graph, served to agents   |
-  |                 over MCP. Answers by role, with sources.       |
-  +---------------------------------------------------------------+
-  |  2. FACT RULES  owner, source, verified_on, review_every on    |
-  |                 every page. A check that fails on stale facts. |
-  +---------------------------------------------------------------+
-  |  1. FILES       markdown in git: company wiki, departments,    |
-  |                 workflows, processes, decisions                |
-  +---------------------------------------------------------------+
-```
+| Layer | What it is | What breaks without it |
+|---|---|---|
+| **1. Files** | Plain markdown in git: the company wiki, one folder per department, a decision log | Knowledge lives in people's heads and old chat threads. Nobody can review a change, and nobody can say who made it |
+| **2. Fact rules** | Every page carries an owner, a source, a verified date and a review interval. A check fails on a stale page that still claims to be current | Agents answer from pages nobody has looked at in a year, with the same confidence as a page checked last week |
+| **3. Engine** | A temporal knowledge graph ([Graphiti](https://github.com/getzep/graphiti) on FalkorDB) in Docker on your machine, served to agents over MCP | Agents have to read every file to answer one question, and a changed fact overwrites the old one with no record that it changed |
+| **4. Agents** | Skills for Claude Code that set up, load, query, maintain and review the brain, behind a tiered safety guard | The brain is a folder that someone has to remember to update, and it goes out of date in a month |
 
-**1. Files.** Plain markdown in git, so anyone can read it and every change has an author and a date. The company wiki holds what's true of the whole org. Each department gets a folder that goes from the department, to its workflows, to the processes inside each workflow, down to the one step in each process that an agent could take on. A decision log records why things are the way they are, and it's never rewritten.
+"Temporal" means the graph keeps history. When a fact changes, the old one is marked as no longer valid. It isn't deleted, so you can always ask what was true before.
 
-**2. Fact rules.** Every page says who owns it, where the fact came from, when it was last verified and how often it should be reviewed. A check fails when a page is past its review date and still claims to be current.
+---
 
-**3. Engine.** The files are loaded into a temporal knowledge graph ([Graphiti](https://github.com/getzep/graphiti) on FalkorDB, running in Docker on your machine). "Temporal" means it keeps history: when a fact changes, the old one is marked as no longer valid, not deleted. Agents reach it over MCP, the open protocol most AI tools now speak.
+## The five content roots
 
-**4. Agents.** A small set of skills for Claude Code: one interviews you to set the brain up, one loads pages into the engine, one answers questions as a given role, one writes new knowledge back, and one reviews what has gone stale. A safety guard sits in front of every action and holds the risky ones for a person.
+<!-- counts:roots -->5<!-- /counts:roots --> content roots, four root files, the engine, the scripts and one config area. That's the whole top level. Each content root carries a `guide.md` that says what belongs in it.
 
-## Prerequisites
+| Root | Why it exists | What breaks if you put the wrong thing here |
+|---|---|---|
+| `company-wiki/` | What's true of the whole company: overview, team, systems, policies | Put raw or fast-changing material here and people stop trusting the wiki. Once one page is known to be stale, readers discount all of it |
+| `departments/` | One folder per department, from the department, to its workflows, to the processes in each workflow, to the one step an agent could take on | Skip a level and you get "we should use AI in operations" with nothing an agent can actually pick up |
+| `decisions/` | The decision log. One dated file per decision, never rewritten | Edit a past decision and you lose the reason things are the way they are. The safety guard blocks it |
+| `raw/` | Transcripts, documents and exports waiting to be distilled, sorted by the type of file and never by subject | Let raw material reach an agent's answer without a person reviewing it and the brain stops being something you can rely on |
+| `archive/` | Retired pages, moved here and never deleted | Delete a page and every link to it breaks without anyone noticing |
 
-- [Docker](https://docs.docker.com/get-docker/), running
-- [Node.js](https://nodejs.org) 18 or later
-- [uv](https://docs.astral.sh/uv/) (it manages Python for you)
-- [jq](https://jqlang.github.io/jq/), plus `git`, `curl` and `perl` (already on macOS and most Linux systems)
-- An OpenAI API key or an Anthropic API key. The engine uses it to read your pages into the graph. With OpenAI the same key covers search. With Anthropic the engine also starts a small local service for search, which adds about 2.5 GB to the first download.
-- [Claude Code](https://claude.com/claude-code), for the setup interview and the skills
+Then the four root files:
+
+| File | Role |
+|---|---|
+| `CLAUDE.md` | The short file every agent reads first. Who the company is, the map of the repo, the rules, and the list of things an agent must never do |
+| `AGENTS.md` | The contract for a second agent runtime. Only what differs: load order, who does which kind of task, and the handoff packet |
+| `INDEX.md` | The catalog of everything in the repo, with counts a script keeps true |
+| `MEMORY.md` | The memory index. One line per topic, each one a reason to open the file |
+
+`MANIFEST.yaml` sits beside them and tells an agent which folders to load for which kind of task, so it doesn't read the whole company to answer one question.
+
+---
 
 ## Quick start
 
+You need [Docker](https://docs.docker.com/get-docker/) running, [Node.js](https://nodejs.org) 18 or later, [uv](https://docs.astral.sh/uv/), [jq](https://jqlang.github.io/jq/), [Claude Code](https://claude.com/claude-code), and an OpenAI or Anthropic API key. The first start downloads the engine, which is about 10.5 GB. With an Anthropic key it also starts a small local search service, which adds about 2.5 GB.
+
+<table>
+<tr>
+<td width="50%">
+
+**Option A: Terminal**
+
 ```bash
 # 1. Get the repo
-git clone https://github.com/shaundevan/company-brain.git company-brain
+git clone https://github.com/with-native/company-brain.git
 cd company-brain
 
-# 2. Check prerequisites and create engine/.env
+# 2. Check prerequisites and create
+#    engine/.env
 scripts/brain setup
 
-# 3. Open engine/.env and set your key (OpenAI, or Anthropic: follow option B in that file)
+# 3. Open engine/.env and set your key.
+#    OpenAI is the default. For Anthropic,
+#    follow option B in that file.
 
-# 4. Start the engine and confirm everything is healthy
+# 4. Start the engine and confirm
+#    everything is healthy
 scripts/brain up
 scripts/brain doctor
-```
 
-Now open Claude Code in this folder, with the engine still running. The first time, Claude Code asks you to approve the project's `brain` MCP server and its hooks; say yes to both. `scripts/brain setup` also created `.claude/safety-roster`: add your git email under `owner:` there, or the safety guard treats you as a regular team member and blocks resets.
-
-Then run the `brain-setup` skill (say "set up the brain"). It interviews you one question at a time and fills in your company pages and your first department. You can stop after one department and come back later.
-
-```bash
-# 5. Commit your pages, then load them into the engine (the setup skill already did this once)
+# 5. Fill in your company pages, commit
+#    them, then load them into the engine
 scripts/brain ingest
 
-# 6. Ask it something, as one of the roles in scripts/roles.yaml
-scripts/brain query "Who approves a change to our pricing?" --as executive
+# 6. Ask it something, as a role from
+#    scripts/roles.yaml
+scripts/brain query \
+  "Who approves a change to our pricing?" \
+  --as executive
 ```
 
-The repo ships with example roles (`executive`, `finance`, `operations`). Replace them with your own in `scripts/roles.yaml`.
+</td>
+<td width="50%">
 
-The answer comes back as facts, each with the page it came from and the date that page was last verified.
+**Option B: Just ask Claude**
 
-When you want to stop: `scripts/brain down`. To run every check at once: `scripts/brain check`.
-
-## What's in the repo
+Do steps 1 to 4 on the left, then open the folder in Claude Code and say:
 
 ```
-company-wiki/    what's true of the whole company: overview, team, systems, policies
-departments/     one folder per department: workflows, processes, the agent-shaped step
-decisions/       the decision log, one dated file per decision, never rewritten
-raw/             transcripts, documents and exports waiting to be distilled
-archive/         retired pages
-engine/          the graph database and MCP server (Docker)
-scripts/         the brain command and the checks
-.claude/         agent skills, rules and the safety guard
+Set up the brain. Interview me about my
+company one question at a time, write the
+company pages, and map my first department
+down to the steps an agent could take on.
 ```
 
-`INDEX.md` is the catalog of everything in the repo. `CLAUDE.md` is the short file every agent reads first. Each content folder has a `guide.md` that says what belongs in it.
+Claude will:
+- Ask about your company, team and systems
+- Write your company pages, each with an owner, a source and a date
+- Map your first department: its core workflows, the processes in one of them, and the agent-shaped step in each
+- Run the checks and load everything into the engine
+
+No manual markdown editing required. You can stop after one department and come back later.
+
+</td>
+</tr>
+</table>
+
+The first time, Claude Code asks you to approve the project's `brain` MCP server and its hooks. Say yes to both. `scripts/brain setup` also creates `.claude/safety-roster`: add your git email under `owner:` there, or the safety guard treats you as a regular team member and blocks resets.
+
+Answers come back as facts, each with the page it came from and the date that page was last verified. To stop the engine: `scripts/brain down`. To run every check at once: `scripts/brain check`.
+
+---
+
+## What ships in `.claude/`
+
+### The skills
+
+<!-- counts:skills -->5<!-- /counts:skills --> skills, each at `.claude/skills/<name>/SKILL.md`. A skill is a reusable instruction set that tells the agent how to do one job well.
+
+| Skill | What it does | Example prompt |
+|---|---|---|
+| **brain-setup** | Interviews you, writes your company pages, and maps your first department down to the agent-shaped steps | `Set up the brain` |
+| **brain-ingest** | Loads new and changed pages into the knowledge graph, with a dry run first | `Load these pages into the brain` |
+| **brain-query** | Answers a question as a named role. Every claim cites its page and verified date, and it says so when a fact is past its review date or isn't in the brain | `Ask the brain, as finance: who approves a $7,500 invoice?` |
+| **brain-keeper** | Turns a transcript, a document or a stated change into proposed page edits and a new decision record, on a branch for a person to review. It never merges | `File this transcript` |
+| **brain-review** | A weekly health report: stale pages, pages with no owner, processes with no agent-shaped step, and anything the graph hasn't caught up on | `Review the brain. What's stale?` |
+
+The skills are written against this repo and tested on a sample company. Expect to adjust them once they meet yours.
+
+### The rules layer
+
+<!-- counts:rules -->6<!-- /counts:rules --> path-scoped rules in `.claude/rules/`. Each one is a small file that loads only when the agent touches a matching folder, so a rule costs nothing when it isn't needed. They cover the repo layout, how a department is mapped, what a wiki page must carry, how raw input is handled, the append-only decision log, and how to write a new skill.
+
+### The tiered safety guard
+
+`.claude/hooks/safety-guard.sh` runs before every tool call, reads the whole pending action, and decides whether it goes through, goes through with a warning, or stops until a person says yes. It matters most when permission prompts are off or an agent runs unattended, because then the guard is the only thing between the model and the action.
+
+- **Four classes of action, sorted by what they can damage.** Reaching someone outside the company or moving money. Changing a live system other people depend on. Deleting or bulk-changing internal records. And everything that's internal and easily undone, which isn't guarded.
+- **Four tiers of person.** Owner, trusted, team and unresolved. An owner gets a warning on a destructive action and a confirmation on anything that leaves the company. Team members need a second person for the top two classes. An identity the guard can't resolve is treated as the strictest tier.
+- **The knowledge graph is covered.** Searching and adding are allowed. Deleting from the graph or clearing it needs a confirmation.
+- **Recorded decisions can't be changed through an agent.** No tier and no approval unlocks that.
+- **Anything the guard can't read is blocked.** A payload it can't parse stops, with a row in the audit log.
+- **The audit log records what was allowed as well as what was blocked**, so you can see which checks fire so often that people stop reading them.
+
+Don't take the matrix on trust. `bash .claude/hooks/safety-guard-test.sh` fires several hundred payloads at the guard and reports each result. `.claude/hooks/setup-guide.md` covers the wiring.
+
+### The hooks
+
+<!-- counts:hooks -->2<!-- /counts:hooks --> hooks in `.claude/hooks/`: the safety guard and a session logger, wired to lifecycle events in `.claude/settings.json`. A hook that's on disk and not named in that file doesn't run, and nothing tells you.
+
+---
+
+## The engine
+
+`engine/` holds a Docker setup for the knowledge graph and its MCP server. One command, `scripts/brain`, runs it:
+
+| Command | What it does |
+|---|---|
+| `scripts/brain setup` | Checks prerequisites and creates `engine/.env` |
+| `scripts/brain up` / `down` | Starts and stops the engine. Your graph data is kept |
+| `scripts/brain doctor` | Checks Docker, your key, your model and the MCP server, and says which one failed |
+| `scripts/brain ingest` | Loads new and changed pages. Run it twice and the second run sends nothing |
+| `scripts/brain query "..." --as <role>` | Answers from the graph, limited to what that role can read |
+| `scripts/brain check` | Runs the freshness check, the counts check and the guard tests |
+| `scripts/brain reset` | Clears the graph, after you confirm. Your files are not touched |
+
+Each top-level area becomes its own group in the graph: the company wiki is one group, each department is its own, and the decision log is another. `scripts/roles.yaml` lists which groups each role can read, so a question asked as one department head doesn't return another department's facts. The repo ships with example roles (`executive`, `finance`, `operations`). Replace them with your own.
+
+---
 
 ## How a department is mapped
 
@@ -103,6 +203,8 @@ You work from the top down, in four levels:
 4. **The agent-shaped step.** The one step in the process an agent could take on, written down precisely: what triggers it, what it reads, which system it writes to, and where a person approves.
 
 That last level is the useful one. It turns "we should use AI in operations" into a short list of specific steps, each with a clear boundary and a named approver.
+
+---
 
 ## How facts stay true
 
@@ -116,28 +218,41 @@ review_every: 90d
 status: current
 ```
 
-- **owner** is the person or role who can say whether it's still true.
-- **source** is where the fact came from, so someone can go back and check.
-- **verified_on** is the last date someone confirmed it.
-- **review_every** is how long it can go before it needs another look.
-- **status** is `draft`, `current` or `stale`.
+`node scripts/freshness.mjs` reads every page and fails if one is past its review date and still marked `current`. A page marked `stale` or `draft` is reported and doesn't fail, because it's already honest about itself. The fix for a failing page is to check it again with its owner, or to mark it stale. It's never to bump the date.
 
-`node scripts/freshness.mjs` reads every page and fails if one is past its review date and still marked `current`. A page marked `stale` or `draft` is reported and doesn't fail, because it's already honest about itself. The fix for a failing page is to re-verify it with its owner, or to mark it stale. It's never to bump the date.
+`node scripts/refresh-counts.mjs --check` does the same job for the numbers in the root files. Every count sits inside a named anchor and is measured from disk, so the catalog can't quietly drift from what's in the repo. Both checks run on every pull request.
 
-Pages that haven't been filled in yet are skipped by the check and by the engine, so a half-finished template never ends up in an answer.
+Pages that haven't been filled in yet are skipped by the checks and by the engine, so a half-finished template never ends up in an answer.
 
-## Access by role, and its limits
+---
 
-Each top-level area becomes its own group in the graph: the company wiki is one group, each department is its own, and the decision log is another. `scripts/roles.yaml` lists which groups each role can read. When you run `scripts/brain query` with `--as` and a role name, the search is limited to that role's groups, so a question asked as one department head doesn't return another department's facts.
+## What this repo doesn't do
 
-Be clear about what this is. It's a demonstration of how answers can be scoped by role. It isn't access control:
+Stated limits, so you know what you're running.
 
-- **The MCP server has no authentication.** Anything that can reach it can read every group and can write to the graph.
-- **It's bound to localhost** for that reason. Don't expose it to your network or the internet, and don't put it behind a tunnel.
-- **The role is whatever the caller says it is.** Nothing verifies it.
-- **The files are readable by anyone with the repo.** Git access is the real boundary for the markdown.
+- **The role filter is a demonstration. It isn't access control.** The MCP server has no authentication, the role is whatever the caller says it is, and anything that can reach the server can read and write every group. It's bound to localhost for that reason. Don't expose it to your network or put it behind a tunnel.
+- **Your pages leave your machine when they're loaded.** They're sent to your model provider (OpenAI or Anthropic) to be read into the graph, and to OpenAI again when they're searched if you use the OpenAI setup. Leave out anything that can't go there.
+- **It doesn't connect to your systems.** Nothing here reads your CRM, your ERP or your inbox. Knowledge comes in through the files.
+- **It doesn't fill itself in.** The setup interview gets you one department. A whole company takes the people who own each area.
+- **Git access is the real boundary for the files.** Anyone with the repo can read every page.
+- **The two-person approval checks that a second person was present. It doesn't check who they were.**
+- **The first download is large**, about 10.5 GB for the engine.
 
-Run it on one machine, with knowledge you're comfortable having on that machine, until proper access control is in front of it. Your pages are also sent to your model provider (OpenAI or Anthropic) when they're loaded, and to OpenAI when they're searched if you use the OpenAI setup, so leave out anything that can't go there.
+---
+
+## Philosophy
+
+**Why files and a graph?** Files are what people can read, review and correct. A graph is what an agent can search in one call and what keeps the history. Each one alone falls short: files without a graph are slow to answer from, and a graph without files is a black box nobody can audit.
+
+**Why an owner and a date on every fact?** Because the question that matters about any answer is whether it's still true, and only a named person can say. A fact with no owner is nobody's job to fix.
+
+**Why top down?** Start from the department and what it produces, and the steps an agent can take on show up by themselves. Start from the tool and you automate whatever's nearest.
+
+**Why version control?** Every change has an author, a date and a diff somebody can review. When something's wrong you can see when it went wrong and put it back.
+
+**Start small.** One department, one workflow, mapped properly and kept current, beats a whole company sketched once and never touched again.
+
+---
 
 ## What Native adds on a real deployment
 
@@ -150,8 +265,16 @@ This repo gives you the structure and a working engine. Putting a company brain 
 
 If you'd like that for your company, get in touch at [withnative.com](https://withnative.com).
 
+---
+
 ## Credits and licence
 
-Company Brain is MIT licensed. See `LICENSE`.
+Built by [Native](https://withnative.com). MIT licensed, see `LICENSE`.
 
-It builds on three open-source projects: a starter kit for the files layer, a brain template for the fact rules and freshness check, and Graphiti for the engine. Their licences, copyright notices and the list of which files derive from which project are in `THIRD_PARTY_NOTICES.md`.
+Company Brain builds on three open-source projects: a starter kit for the files layer, a brain template for the fact rules and freshness check, and [Graphiti](https://github.com/getzep/graphiti) for the engine. Their licences, copyright notices and the list of which files derive from which project are in `THIRD_PARTY_NOTICES.md`.
+
+---
+
+**[Follow Native on LinkedIn](https://linkedin.com/company/with-native)** for more on company brains, AI agents and what it takes to go AI native.
+
+**Star this repo** if it saved you a few weeks of structure.
