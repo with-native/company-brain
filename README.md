@@ -279,6 +279,8 @@ This repo gives you the structure and a working engine. Putting a company brain 
 - **Your own workflows, mapped and built.** We sit with each department, map its workflows down to the agent-shaped steps, and build the agents that take those steps on.
 - **Monitoring.** Who asked what, which facts were used, what has gone stale, and where an agent stopped to ask a person.
 
+Still deciding where to start? Our [AI Transformation Skills](https://github.com/with-native/ai-transformation-skills) help you map a department, pick the first workflow and plan the year.
+
 If you'd like that for your company, get in touch at [withnative.com](https://withnative.com).
 
 ---
