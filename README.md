@@ -11,7 +11,7 @@
 
 A working company brain you can run on a laptop in an afternoon: your company written down as plain files, a knowledge graph that keeps the history of every fact, a set of agent skills that set it up, query it and keep it current, and a safety guard in front of every action. It works with the agent you already use: a coding agent, a chat agent, or your own harness. It ships empty. You fill it with your own company.
 
-We build company brains, and the agents that work from them, for a living: 250+ AI deployments, from Fortune 500 companies to PE-backed ones. What's in here is the structure we start from.
+We build company brains, and the agents that work from them, for a living: 500+ successful AI deployments, from Fortune 500 companies to PE-backed ones. What's in here is the structure we start from.
 
 Built by [Native](https://withnative.com). The full write-up is at [withnative.com/resources/company-brain](https://withnative.com/resources/company-brain).
 
@@ -66,6 +66,8 @@ Then the four root files:
 ---
 
 ## Quick start
+
+Setting this up for your own company? Click **Use this template** at the top of this page and make your copy **private** first, because you're about to write your company down in it. Then clone your copy in step 1. To try it out, clone this repo as shown.
 
 You need [Docker](https://docs.docker.com/get-docker/) running, [Node.js](https://nodejs.org) 18 or later, [uv](https://docs.astral.sh/uv/), [jq](https://jqlang.github.io/jq/), an OpenAI or Anthropic API key, and an AI agent to work in the repo. The examples below use [Claude Code](https://claude.com/claude-code), and any other coding agent or harness works too (see [Use it with any agent](#use-it-with-any-agent)). The first start downloads the engine, which is about 10.5 GB. With an Anthropic key it also starts a small local search service, which adds about 2.5 GB.
 
@@ -278,6 +280,12 @@ This repo gives you the structure and a working engine. Putting a company brain 
 - **Monitoring.** Who asked what, which facts were used, what has gone stale, and where an agent stopped to ask a person.
 
 If you'd like that for your company, get in touch at [withnative.com](https://withnative.com).
+
+---
+
+## Contributing
+
+Bug reports and fixes are welcome. [Open an issue](https://github.com/with-native/company-brain/issues), or read [the contributing guide](.github/CONTRIBUTING.md) before you send a pull request. Report a security problem [privately](https://github.com/with-native/company-brain/security/advisories/new), not in an issue.
 
 ---
 

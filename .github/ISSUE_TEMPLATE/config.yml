@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a security problem
+    url: https://github.com/with-native/company-brain/security/advisories/new
+    about: Please report security problems privately.
+  - name: Get help putting a company brain into production
+    url: https://withnative.com/contact
+    about: Native builds and runs these for companies.

@@ -1,0 +1,30 @@
+name: Bug report
+description: Something doesn't work the way the README says it does
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Please remove company data, names and API keys before you post.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: The commands you ran, in order.
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Output of `scripts/brain doctor`
+      render: text
+  - type: input
+    id: env
+    attributes:
+      label: Your setup
+      placeholder: macOS 15, Docker 28, Claude Code, OpenAI key

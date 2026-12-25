@@ -1,6 +1,6 @@
 [project]
 name = "company-brain"
-version = "0.1.0"
+version = "1.0.0"
 description = "Company Brain by Native: markdown company knowledge in git plus a temporal knowledge graph that agents query over MCP."
 requires-python = ">=3.11"
 dependencies = [
